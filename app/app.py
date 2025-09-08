@@ -1,54 +1,48 @@
 import streamlit as st
 import numpy as np
 from PIL import Image
+from tensorflow.keras.preprocessing import image
 from tensorflow.keras.models import load_model
-import tensorflow as tf
 
-
-#load the model
+# Load the model
 try:
-    model=load_model("face_regonizer.h5")
+    model = load_model("face_regonizer.h5")
 except Exception as e:
-    st.error(f"Error to  loading the model{e}")
+    st.error(f"Error loading the model: {e}")
     st.stop()
 
+class_names = ["virat", "rohit"]
+THRESHOLD = 0.5   # set a threshold for unknown faces
 
-class_names=["rohit","virat"]
+# Function for prediction
+def predict(pil_img):
+   
+    img = pil_img.convert("RGB")
+    img = img.resize((64, 64))   # same size as training
+    img_array = image.img_to_array(img) / 255.0
+    img_array = np.expand_dims(img_array, axis=0)
 
-#fuction for prediction set the images as input image
-def predict(image):
-    img = image.convert("RGB")
+    # Predict
+    preds = model.predict(img_array)
+    class_id = np.argmax(preds)
+    confidence = np.max(preds)
 
-    img=img.size((64,64))
-
-    #normalize
-    img=np.array(img)/255.0
-
-    #shape the image for input to model
-    img = np.expand_dims(img, axis=0)
-
-    #prediction by the model
-    result=model.predict(img)
-    pre_result=np.argmax(result)
-    confidence = np.max(pre_result)
-
-    #if the predicat the any image with more than 50% identify else not him
-    if confidence>=0.5:
-        return class_names[result]
+    if confidence >= THRESHOLD:
+        return f"Prediction: {class_names[class_id]} ({confidence*100:.2f}%)"
     else:
-        return "unknown"
+        return f"Unknown ({confidence*100:.2f}%)"
     
-st.title("Face reconigation using the cnn")
-st.write("upload the image ")
+# Streamlit UI
+st.title("Face Recognition using CNN")
+st.write("Upload an image to classify")
 
-file=st.file_uploader("chosse an image ",type=["png","jpg","jpeg"])
+file = st.file_uploader("Choose an image", type=["png", "jpg", "jpeg"])
 
 if file is not None:
-    img=Image.open(file)
-    st.image(img,caption="uploaded image",width=80)
+    img = Image.open(file)
+    st.image(img, caption="Uploaded Image", width=150)
 
-    #prediction button
-    if st.button("Predict now"):
-        prediction=predict(img)
-
-        st.success("predicted image:",prediction)
+    # Prediction button
+    if st.button("Predict Now"):
+        prediction = predict(img)
+        st.success(prediction)
